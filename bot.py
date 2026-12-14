@@ -13,7 +13,12 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     message = update.effective_message
     if message is not None and message.text is not None:
-        await message.reply_text(message.text)
+        if "description" not in context.user_data:
+            context.user_data["description"] = message.text
+            await message.reply_text("Герой был телеведущим или солдатом?")
+            return
+        await message.reply_text("Тестовый результат: Грань будущего (2014)")
+        del context.user_data["description"]
 
 def main():
     load_dotenv()
