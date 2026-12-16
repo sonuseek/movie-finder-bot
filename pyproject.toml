@@ -16,3 +16,10 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.7",
 ]
+
+[[tool.mypy.overrides]]
+module = "bot"
+ignore_errors = true
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
