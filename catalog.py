@@ -1,6 +1,6 @@
 import os
-import httpx
 
+import httpx
 from dotenv import load_dotenv
 
 
@@ -13,6 +13,7 @@ def search_by_title(title: str) -> list:
     )
     response.raise_for_status()
     return response.json()["films"]
+
 
 def lookup_movie(title: str, year: int) -> dict | None:
     for film in search_by_title(title):
