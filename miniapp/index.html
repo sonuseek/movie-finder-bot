@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Найди фильм</title>
+</head>
+<body>
+  <h1>Найди фильм</h1>
+
+  <form id="search-form">
+    <label for="description">Какую сцену ты помнишь?</label>
+    <textarea id="description" rows="4" required></textarea>
+    <button type="submit">Найти</button>
+  </form>
+
+  <p id="result"></p>
+
+  <script>
+    const form = document.getElementById("search-form");
+    const field = document.getElementById("description");
+    const result = document.getElementById("result");
+
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (field.value.trim()) {
+            result.textContent = "Тестовый результат: Грань будущего (2014)";
+            }
+    });
+  </script>
+</body>
+</html>
