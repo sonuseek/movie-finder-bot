@@ -3,6 +3,7 @@ name = "movie-finder-bot"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi[standard]>=0.168.1",
     "python-dotenv>=1.2.4",
     "python-telegram-bot>=22.8",
 ]
