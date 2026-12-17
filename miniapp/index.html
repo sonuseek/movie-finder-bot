@@ -38,9 +38,11 @@
 
     form.addEventListener("submit", (event) => {
         event.preventDefault();
-        if (field.value.trim()) {
-            result.textContent = "Тестовый результат: Грань будущего (2014)";
-            }
+        const description = field.value.trim();
+
+        if (description) {
+            result.textContent = JSON.stringify({ description });
+        }
     });
   </script>
 </body>
