@@ -5,74 +5,84 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Найди фильм</title>
 
-  <style>
-    body {
-      padding-top: calc(
-        var(--tg-safe-area-inset-top, 0px) +
-        var(--tg-content-safe-area-inset-top, 0px) +
-        12px
-      );
-    }
-
-    #search-form {
-      display: grid;
-      gap: 12px;
-      max-width: 32rem;
-    }
-
-    #description {
-      width: 100%;
-      box-sizing: border-box;
-      font: inherit;
-    }
-
-    #search-form button {
-      justify-self: start;
-    }
-  </style>
+  <link rel="stylesheet" href="styles.css">
 
   <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
 </head>
 <body>
-  <h1>Найди фильм</h1>
+  <main>
+    <header class="hero">
+      <h1>Найди <span>фильм</span></h1>
+    </header>
 
-  <form id="search-form">
-    <label for="description">Какую сцену ты помнишь?</label>
-    <textarea id="description" rows="4" required></textarea>
-    <button type="submit">Найти</button>
-  </form>
+    <form id="search-form">
+      <label for="description">Какую сцену ты помнишь?</label>
+      <textarea id="description" rows="4" placeholder="Например, кто был в сцене и что произошло" required></textarea>
+      <button id="example" type="button">Подставить пример</button>
+      <button class="search-button" type="submit">Найти фильм</button>
+    </form>
 
-  <p id="result"></p>
+    <p id="result" role="status"></p>
+  </main>
 
   <script>
     const form = document.getElementById("search-form");
     const field = document.getElementById("description");
     const result = document.getElementById("result");
+    const exampleButton = document.getElementById("example");
+    const searchButton = form.querySelector('button[type="submit"]');
     const telegram = window.Telegram?.WebApp;
 
     if (telegram?.isVersionAtLeast("8.0")) {
       telegram.requestFullscreen();
     }
 
+    exampleButton.addEventListener("click", () => {
+      field.value = "Солдат снова и снова просыпается перед боем с пришельцами.";
+      result.textContent = "";
+    });
+
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
 
       const description = field.value.trim();
+      delete result.dataset.state;
 
-      if (description) {
-        if (window.location.hostname === "sonuseek.github.io") {
-            result.textContent = "Тестовый результат: Грань будущего (2014)";
-            return;
-        }
-        
+      if (!description) {
+        result.dataset.state = "error";
+        result.textContent = "Опиши сцену, чтобы начать поиск.";
+        field.focus();
+        return;
+      }
+
+      if (window.location.hostname === "sonuseek.github.io") {
+        result.textContent = "Тестовый результат: Грань будущего (2014)";
+        return;
+      }
+
+      searchButton.disabled = true;
+      exampleButton.disabled = true;
+      result.textContent = "Ищем фильм…";
+
+      try {
         const response = await fetch("/search", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ description })
         });
 
+        if (!response.ok) {
+          throw new Error("Поиск завершился с ошибкой");
+        }
+
         const movie = await response.json();
         result.textContent = movie.title + " (" + movie.year + ")";
+      } catch {
+        result.dataset.state = "error";
+        result.textContent = "Не удалось получить результат. Попробуй ещё раз.";
+      } finally {
+        searchButton.disabled = false;
+        exampleButton.disabled = false;
       }
     });
   </script>
