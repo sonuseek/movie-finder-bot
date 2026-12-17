@@ -1,4 +1,6 @@
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from pathlib import Path
 from pydantic import BaseModel
 
 app = FastAPI()
@@ -14,3 +16,8 @@ def search(request: SearchRequest):
         "title": "Грань будущего",
         "year": 2014,
     }
+
+@app.get("/")
+def mini_app():
+    page = Path(__file__).parent / "miniapp" / "index.html"
+    return FileResponse(page)
