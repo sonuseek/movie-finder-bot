@@ -44,6 +44,11 @@
       const description = field.value.trim();
 
       if (description) {
+        if (window.location.hostname === "sonuseek.github.io") {
+            result.textContent = "Тестовый результат: Грань будущего (2014)";
+            return;
+        }
+        
         const response = await fetch("/search", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
