@@ -143,8 +143,9 @@ uv run mypy .
 ---
 ## Скриншоты
 
-<img width="829" height="759" alt="image" src="https://github.com/user-attachments/assets/ffe8bd90-2573-4b82-ae8d-b1d8a363a2b0" />
+<img width="1037" height="801" alt="image" src="https://github.com/user-attachments/assets/a0b2e51c-d32a-408f-90f0-c2c90da98375" />
 
-<img width="697" height="1042" alt="image" src="https://github.com/user-attachments/assets/3692a29c-cb62-4dea-a905-2bd6b8a1237d" />
+<img width="676" height="767" alt="image" src="https://github.com/user-attachments/assets/7ca1c7cb-775d-4f6a-96a3-587539bd8edd" />
 
-<img width="745" height="961" alt="image" src="https://github.com/user-attachments/assets/d9de363c-b64d-455b-b67c-2e012615f3b5" />
+<img width="669" height="547" alt="image" src="https://github.com/user-attachments/assets/5ddd2f50-c6b1-45ae-ace7-55b46e8b7680" />
+
