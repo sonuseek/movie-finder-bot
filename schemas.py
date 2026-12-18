@@ -1,9 +1,13 @@
+"""Pydantic-схемы для валидации структурированных ответов от LLM."""
+
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 
 class MovieCandidate(BaseModel):
+    """Модель одного фильма-кандидата, предложенного языковой моделью."""
+
     title: str = Field(description="Точное название фильма на русском языке")
     year: int | None = Field(
         default=None, description="Год выхода фильма, если известен"
@@ -21,6 +25,8 @@ class MovieCandidate(BaseModel):
 
 
 class LLMResponse(BaseModel):
+    """Полная структура ответа LLM со списком кандидатов и уточняющим вопросом."""
+
     candidates: list[MovieCandidate] = Field(
         default_factory=list,
         description="От 1 до 3 наиболее вероятных фильмов-кандидатов",

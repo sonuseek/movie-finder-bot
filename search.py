@@ -1,3 +1,5 @@
+"""Основная логика поиска фильма по описанию с уточнениями и верификацией по каталогу."""
+
 from collections.abc import Callable
 
 from catalog import lookup_catalog_movie
@@ -11,6 +13,7 @@ def search_movie(
     enable_verification: bool = True,
     previous_candidates: list[str] | None = None,
 ) -> dict:
+    """Выполняет поиск фильма по описанию и необязательному уточнению пользователя."""
     try:
         llm_result = ask_llm(description, clarification, previous_candidates)
     except LLMServiceError as exc:

@@ -1,3 +1,5 @@
+"""Telegram-бот для поиска фильмов по описанию сюжета с поддержкой уточняющих вопросов."""
+
 import asyncio
 import html
 import os
@@ -18,6 +20,7 @@ from search import search_movie
 
 
 def _format_movie_card(movie: dict) -> str:
+    """Форматирует карточку найденного фильма в HTML-сообщение для Telegram."""
     title = html.escape(movie["title"])
 
     if movie.get("year"):
@@ -63,6 +66,7 @@ def _format_movie_card(movie: dict) -> str:
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Обрабатывает команду /start, сбрасывает состояние диалога и приветствует пользователя."""
     if context.user_data is not None:
         context.user_data.clear()
 
@@ -78,6 +82,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Обрабатывает команду /cancel и очищает сохранённый контекст поиска."""
     if context.user_data is not None:
         context.user_data.clear()
 
@@ -91,6 +96,7 @@ async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Обрабатывает текстовые описания и ответы пользователя на уточняющие вопросы."""
     message = update.effective_message
     memory = context.user_data
 
@@ -169,6 +175,7 @@ async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 def main() -> None:
+    """Точка входа для запуска Telegram-бота в режиме long polling."""
     load_dotenv()
 
     token = os.environ["TELEGRAM_BOT_TOKEN"]

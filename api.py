@@ -1,3 +1,5 @@
+"""FastAPI-сервер для обслуживания Telegram Mini App и обработки поисковых запросов."""
+
 import asyncio
 from pathlib import Path
 
@@ -16,6 +18,8 @@ BASE_DIR = Path(__file__).resolve().parent
 
 
 class SearchRequest(BaseModel):
+    """Схема входящего JSON-запроса от фронтенда Mini App."""
+
     description: str
     clarification: str | None = None
     previous_candidates: list[str] | None = None
@@ -23,6 +27,7 @@ class SearchRequest(BaseModel):
 
 @app.get("/", response_model=None)
 async def index() -> FileResponse | dict:
+    """Возвращает главную HTML-страницу Telegram Mini App."""
     index_file = next(BASE_DIR.rglob("index.html"), None)
     if index_file is None:
         return {"error": "index.html not found"}
@@ -31,6 +36,7 @@ async def index() -> FileResponse | dict:
 
 @app.get("/styles.css", response_model=None)
 async def styles() -> FileResponse | dict:
+    """Возвращает файл стилей CSS для интерфейса Mini App."""
     css_file = next(BASE_DIR.rglob("styles.css"), None)
     if css_file is None:
         return {"error": "styles.css not found"}
@@ -39,6 +45,7 @@ async def styles() -> FileResponse | dict:
 
 @app.post("/search")
 async def search(payload: SearchRequest) -> dict:
+    """Принимает описание фильма из Mini App и запускает поиск через search_movie."""
     description = payload.description.strip()
     if not description:
         return {"status": "error", "message": "Введите описание фильма."}
