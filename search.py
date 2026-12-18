@@ -1,51 +1,27 @@
 from collections.abc import Callable
 
-from dotenv import load_dotenv
-
+from catalog import lookup_catalog_movie
 from llm_client import LLMServiceError, ask_llm, verify_movie_match
-
-
-def _mock_lookup_movie(title: str, year: int | None) -> dict | None:
-    fake_db = {
-        ("день сурка", 1993): {
-            "title": "День сурка",
-            "year": 1993,
-            "url": "https://kinopoisk.ru",
-            "description": (
-                "Телевизионный комментатор Фил Коннорс приезжает в маленький городок "
-                "Панксатони на празднование Дня сурка и попадает во временную петлю."
-            ),
-        },
-        ("грань будущего", 2014): {
-            "title": "Грань будущего",
-            "year": 2014,
-            "url": "https://kinopoisk.ru",
-            "description": (
-                "В недалёком будущем раса инопланетян вторгается на Землю. Майор Уильям Кейдж "
-                "погибает в бою, но просыпается снова в начале того же дня."
-            ),
-        },
-    }
-    key = (title.lower().strip(), year)
-    if key in fake_db:
-        return fake_db[key]
-    if year is None:
-        for (db_title, _), card in fake_db.items():
-            if db_title == title.lower().strip():
-                return card
-    return None
 
 
 def search_movie(
     description: str,
     clarification: str | None = None,
-    lookup_fn: Callable[[str, int | None], dict | None] = _mock_lookup_movie,
+    lookup_fn: Callable[[str, int | None], dict | None] = lookup_catalog_movie,
     enable_verification: bool = True,
 ) -> dict:
     try:
         llm_result = ask_llm(description, clarification)
     except LLMServiceError as exc:
+        print(f"[DEBUG] Ошибка LLM: {exc}")
         return {"status": "error", "message": str(exc)}
+
+    print(
+        f"[DEBUG] LLM вернула кандидатов: {[(c.title, c.year, c.confidence) for c in llm_result.candidates]}"
+    )
+    print(
+        f"[DEBUG] need_clarification={llm_result.need_clarification}, question={llm_result.clarifying_question!r}"
+    )
 
     full_query = (
         f"{description}. Уточнение: {clarification}" if clarification else description
@@ -56,81 +32,115 @@ def search_movie(
         top = llm_result.candidates[0]
         if top.confidence == "low" or bool(top.mismatching_details):
             has_doubts = True
+            print(
+                f"[DEBUG] Есть сомнения у топ-кандидата: confidence={top.confidence}, mismatch={top.mismatching_details!r}"
+            )
 
     if (
         (llm_result.need_clarification or has_doubts)
         and clarification is None
         and llm_result.clarifying_question
     ):
+        print("[DEBUG] Возвращаем уточняющий вопрос пользователю")
         return {"status": "clarify", "question": llm_result.clarifying_question}
 
     confirmed_movies: list[dict] = []
+    seen_urls: set[str] = set()
+
     for candidate in llm_result.candidates:
+        if clarification is not None and candidate.confidence == "low":
+            print(
+                f"[DEBUG] Отброшен слабый кандидат после уточнения: {candidate.title}"
+            )
+            continue
+
         try:
             card = lookup_fn(candidate.title, candidate.year)
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            print(f"[DEBUG] Ошибка каталога при поиске '{candidate.title}': {exc}")
             return {
                 "status": "error",
                 "message": "Ошибка при обращении к каталогу фильмов. Попробуйте позже.",
             }
 
-        if card is not None:
-            if enable_verification and not verify_movie_match(
-                full_query, card["title"], card.get("description")
-            ):
-                continue
+        if card is None:
+            print(f"[DEBUG] Каталог НЕ нашёл: {candidate.title} ({candidate.year})")
+            continue
 
-            confirmed_movies.append(
-                {
-                    "title": card["title"],
-                    "year": card["year"],
-                    "url": card.get("url", ""),
-                    "description": card.get("description"),
-                    "reason": candidate.matching_details,
-                    "confidence": candidate.confidence,
-                }
+        print(
+            f"[DEBUG] Каталог нашёл: {card['title']} ({card['year']}) -> {card.get('url')}"
+        )
+
+        url = card.get("url", "")
+        if url and url in seen_urls:
+            print(f"[DEBUG] Пропущен дубликат по URL: {url}")
+            continue
+
+        if enable_verification and not verify_movie_match(
+            full_query, card["title"], card.get("description")
+        ):
+            print(
+                f"[DEBUG] Верификация ОТКЛОНИЛА: {card['title']} (аннотация: {card.get('description')!r})"
             )
+            continue
+
+        if url:
+            seen_urls.add(url)
+
+        confirmed_movies.append(
+            {
+                "title": card["title"],
+                "year": card["year"],
+                "url": url,
+                "description": card.get("description"),
+                "reason": candidate.matching_details,
+                "confidence": candidate.confidence,
+            }
+        )
 
     if not confirmed_movies and llm_result.search_keywords:
+        print(
+            f"[DEBUG] Запускаем гибридный поиск по ключевым словам: {llm_result.search_keywords}"
+        )
         for keyword in llm_result.search_keywords:
             try:
                 card = lookup_fn(keyword, None)
-            except Exception:  # noqa: BLE001
+            except Exception as exc:  # noqa: BLE001
+                print(f"[DEBUG] Ошибка каталога по ключу '{keyword}': {exc}")
                 return {
                     "status": "error",
                     "message": "Ошибка при обращении к каталогу фильмов. Попробуйте позже.",
                 }
 
-            if card is not None:
-                confirmed_movies.append(
-                    {
-                        "title": card["title"],
-                        "year": card["year"],
-                        "url": card.get("url", ""),
-                        "description": card.get("description"),
-                        "reason": f"Найдено по ключевому запросу: {keyword}",
-                        "confidence": "medium",
-                    }
-                )
+            if card is None:
+                print(f"[DEBUG] Гибридный поиск не нашёл по ключу: {keyword}")
+                continue
+
+            url = card.get("url", "")
+            if url and url in seen_urls:
+                continue
+            if url:
+                seen_urls.add(url)
+
+            print(f"[DEBUG] Гибридный поиск НАШЁЛ: {card['title']} ({card['year']})")
+            confirmed_movies.append(
+                {
+                    "title": card["title"],
+                    "year": card["year"],
+                    "url": url,
+                    "description": card.get("description"),
+                    "reason": f"Найдено по ключевому запросу: {keyword}",
+                    "confidence": "medium",
+                }
+            )
 
     if len(confirmed_movies) == 0:
+        print("[DEBUG] Итог: not_found")
         return {"status": "not_found"}
 
     if len(confirmed_movies) == 1:
+        print(f"[DEBUG] Итог: found -> {confirmed_movies[0]['title']}")
         return {"status": "found", "movie": confirmed_movies[0]}
 
+    print(f"[DEBUG] Итог: multiple -> {[m['title'] for m in confirmed_movies]}")
     return {"status": "multiple", "movies": confirmed_movies}
-
-
-if __name__ == "__main__":
-    load_dotenv()
-    desc = "Мужчина снова и снова проживает один день"
-    print("Запрос 1:", desc)
-    res1 = search_movie(desc)
-    print("Ответ 1:", res1)
-
-    if res1["status"] == "clarify":
-        ans = "Солдатом"
-        print("\nУточнение:", ans)
-        res2 = search_movie(desc, clarification=ans)
-        print("Ответ 2:", res2)

@@ -1,8 +1,10 @@
 import asyncio
+import html
 import os
 
 from dotenv import load_dotenv
 from telegram import Update
+from telegram.constants import ChatAction, ParseMode
 from telegram.ext import (
     Application,
     CommandHandler,
@@ -15,25 +17,105 @@ from catalog import lookup_catalog_movie
 from search import search_movie
 
 
+def _format_movie_card(movie: dict) -> str:
+    title = html.escape(movie["title"])
+
+    if movie.get("year"):
+        title += f" ({movie['year']})"
+
+    lines = [f"🎬 <b>{title}</b>"]
+
+    if movie.get("reason"):
+        reason = html.escape(movie["reason"])
+        lines.extend(
+            [
+                "",
+                "<b>Почему подходит:</b>",
+                reason,
+            ]
+        )
+
+    if movie.get("description"):
+        desc = movie["description"]
+
+        if len(desc) > 350:
+            desc = desc[:347] + "..."
+
+        desc = html.escape(desc)
+
+        lines.extend(
+            [
+                "",
+                "📝 <b>Аннотация:</b>",
+                desc,
+            ]
+        )
+
+    if movie.get("url"):
+        lines.extend(
+            [
+                "",
+                f'🔗 <a href="{movie["url"]}">Открыть на Кинопоиске</a>',
+            ]
+        )
+
+    return "\n".join(lines)
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if context.user_data is not None:
+        context.user_data.clear()
+
     message = update.effective_message
+
     if message is not None:
-        await message.reply_text("Привет! Опиши сцену из фильма, который хочешь найти.")
+        await message.reply_text(
+            "<b>Привет!</b>\n\n"
+            "Опиши сцену, персонажей или сюжет фильма, который хочешь найти.\n\n"
+            "Чтобы начать поиск заново — отправь <b>/cancel</b>",
+            parse_mode=ParseMode.HTML,
+        )
+
+
+async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if context.user_data is not None:
+        context.user_data.clear()
+
+    message = update.effective_message
+
+    if message is not None:
+        await message.reply_text(
+            "<b>Поиск отменён</b>\n\n"
+            "Опиши новый фильм!",
+            parse_mode=ParseMode.HTML,
+        )
 
 
 async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     message = update.effective_message
     memory = context.user_data
+
     if message is None or message.text is None or memory is None:
         return
 
     text = message.text.strip()
+
     if not text:
         return
 
+    await message.chat.send_action(ChatAction.TYPING)
+
     saved_description = memory.get("description")
+    saved_question = memory.get("question")
+
     description = saved_description or text
-    clarification = text if saved_description else None
+
+    clarification = (
+        f"Вопрос бота: {saved_question} Ответ пользователя: {text}"
+        if saved_description
+        else None
+    )
+
     result = await asyncio.to_thread(
         search_movie,
         description,
@@ -42,36 +124,61 @@ async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     )
 
     status = result["status"]
+
     if status == "clarify":
         memory["description"] = description
-        await message.reply_text(result["question"])
-        return
+        memory["question"] = result["question"]
 
-    if status == "error":
-        await message.reply_text("Не удалось выполнить поиск. Попробуй ещё раз.")
+        await message.reply_text(
+            f"<b>Нужно небольшое уточнение:</b>\n\n{html.escape(result['question'])}",
+            parse_mode=ParseMode.HTML,
+        )
         return
 
     memory.pop("description", None)
+    memory.pop("question", None)
+
+    if status == "error":
+        await message.reply_text(
+            "Не удалось выполнить поиск.\nПопробуй позже.",
+            parse_mode=ParseMode.HTML,
+        )
+        return
 
     movies = [result["movie"]] if status == "found" else result.get("movies", [])
-    titles = []
-    for movie in movies:
-        title = movie["title"]
-        if movie.get("year"):
-            title = f"{title} ({movie['year']})"
-        titles.append(title)
 
-    answer = "\n".join(titles) or "Фильм не найден. Попробуй добавить деталей."
-    await message.reply_text(answer)
+    if not movies:
+        await message.reply_text(
+            "😔 <b>Фильм не найден</b>\n\n"
+            "Попробуй добавить больше деталей сюжета.",
+            parse_mode=ParseMode.HTML,
+        )
+        return
+
+    answer = "\n\n━━━━━━━━━━━━━━━━━━\n\n".join(
+        _format_movie_card(movie) for movie in movies
+    )
+
+    await message.reply_text(
+        answer,
+        parse_mode=ParseMode.HTML,
+        disable_web_page_preview=False,
+    )
 
 
-def main():
+def main() -> None:
     load_dotenv()
+
     token = os.environ["TELEGRAM_BOT_TOKEN"]
+
     app = Application.builder().token(token).build()
+
     app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("cancel", cancel))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, echo))
+
     print("Запускаю бота")
+
     app.run_polling()
 
 

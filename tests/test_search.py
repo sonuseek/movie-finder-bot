@@ -10,13 +10,13 @@ def _fake_catalog(title: str, year: int | None) -> dict | None:
         ("грань будущего", 2014): {
             "title": "Грань будущего",
             "year": 2014,
-            "url": "https://kinopoisk.ru",
+            "url": "https://www.kinopoisk.ru/film/505851",
             "description": "Солдат сражается с пришельцами и попадает во временную петлю.",
         },
         ("день сурка", 1993): {
             "title": "День сурка",
             "year": 1993,
-            "url": "https://kinopoisk.ru",
+            "url": "https://www.kinopoisk.ru/film/527",
             "description": "Телеведущий застрял в одном дне в маленьком городке.",
         },
     }
