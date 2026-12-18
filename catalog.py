@@ -1,6 +1,6 @@
 import os
-import httpx
 
+import httpx
 from dotenv import load_dotenv
 
 
@@ -14,11 +14,39 @@ def search_by_title(title: str) -> list:
     response.raise_for_status()
     return response.json()["films"]
 
-def lookup_movie(title: str, year: int) -> dict | None:
+
+def lookup_movie(title: str, year: int | None) -> dict | None:
+    query = title.strip().casefold()
+
     for film in search_by_title(title):
-        if film.get("nameRu") == title and film.get("year") == str(year):
+        if year is not None and str(film.get("year")) != str(year):
+            continue
+
+        names = (film.get("nameRu"), film.get("nameEn"))
+        if any(
+            isinstance(name, str) and name.strip().casefold() == query for name in names
+        ):
             return film
+
     return None
+
+
+def lookup_catalog_movie(title: str, year: int | None) -> dict | None:
+    film = lookup_movie(title, year)
+    if film is None:
+        return None
+
+    film_id = str(film.get("filmId", ""))
+    catalog_year = str(film.get("year", ""))
+
+    return {
+        "title": film.get("nameRu") or film.get("nameEn") or title,
+        "year": int(catalog_year) if catalog_year.isdecimal() else year,
+        "url": f"https://www.kinopoisk.ru/film/{film_id}/"
+        if film_id.isdecimal()
+        else "",
+        "description": film.get("description"),
+    }
 
 
 if __name__ == "__main__":

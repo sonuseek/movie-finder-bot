@@ -1,24 +1,37 @@
-from fastapi import FastAPI
-from fastapi.responses import FileResponse
 from pathlib import Path
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-MINI_APP_DIR = Path(__file__).parent / "miniapp"
+from catalog import lookup_catalog_movie
+from search import search_movie
 
+load_dotenv()
+
+MINI_APP_DIR = Path(__file__).parent / "miniapp"
 app = FastAPI()
 
 
 class SearchRequest(BaseModel):
     description: str
+    clarification: str | None = None
 
 
 @app.post("/search")
 def search(request: SearchRequest):
-    return {
-        "description": request.description,
-        "title": "Грань будущего",
-        "year": 2014,
-    }
+    description = request.description.strip()
+    if not description:
+        raise HTTPException(status_code=422, detail="Добавь описание сцены.")
+
+    clarification = (request.clarification or "").strip() or None
+    return search_movie(
+        description,
+        clarification,
+        lookup_fn=lookup_catalog_movie,
+    )
+
 
 @app.get("/")
 def mini_app():

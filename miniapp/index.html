@@ -6,7 +6,6 @@
   <title>Найди фильм</title>
 
   <link rel="stylesheet" href="styles.css">
-
   <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
 </head>
 <body>
@@ -17,7 +16,12 @@
 
     <form id="search-form">
       <label for="description">Какую сцену ты помнишь?</label>
-      <textarea id="description" rows="4" placeholder="Например, кто был в сцене и что произошло" required></textarea>
+      <textarea
+        id="description"
+        rows="4"
+        placeholder="Например, кто был в сцене и что произошло"
+        required
+      ></textarea>
       <button id="example" type="button">Подставить пример</button>
       <button class="search-button" type="submit">Найти фильм</button>
     </form>
@@ -32,12 +36,14 @@
     const exampleButton = document.getElementById("example");
     const searchButton = form.querySelector('button[type="submit"]');
     const telegram = window.Telegram?.WebApp;
+    let savedDescription = null;
 
     if (telegram?.isVersionAtLeast("8.0")) {
       telegram.requestFullscreen();
     }
 
     exampleButton.addEventListener("click", () => {
+      savedDescription = null;
       field.value = "Солдат снова и снова просыпается перед боем с пришельцами.";
       result.textContent = "";
     });
@@ -68,15 +74,38 @@
         const response = await fetch("/search", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ description })
+          body: JSON.stringify({
+            description: savedDescription ?? description,
+            clarification: savedDescription === null ? null : description
+          })
         });
 
         if (!response.ok) {
           throw new Error("Поиск завершился с ошибкой");
         }
 
-        const movie = await response.json();
-        result.textContent = movie.title + " (" + movie.year + ")";
+        const data = await response.json();
+
+        if (data.status === "clarify") {
+          savedDescription = savedDescription ?? description;
+          result.textContent = data.question;
+          field.value = "";
+          field.focus();
+          return;
+        }
+
+        if (data.status === "error") {
+          throw new Error("Поиск завершился с ошибкой");
+        }
+
+        savedDescription = null;
+
+        const movies = data.status === "found" ? [data.movie] : (data.movies ?? []);
+        const titles = movies.map((movie) =>
+          movie.year ? movie.title + " (" + movie.year + ")" : movie.title
+        );
+
+        result.textContent = titles.join(" • ") || "Фильм не найден. Попробуй добавить деталей.";
       } catch {
         result.dataset.state = "error";
         result.textContent = "Не удалось получить результат. Попробуй ещё раз.";
