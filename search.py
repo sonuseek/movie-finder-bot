@@ -109,11 +109,7 @@ def search_movie(
             }
         )
 
-    if (
-        clarification is None
-        and not confirmed_movies
-        and llm_result.search_keywords
-    ):
+    if clarification is None and not confirmed_movies and llm_result.search_keywords:
         print(
             f"[DEBUG] Запускаем гибридный поиск по ключевым словам: {llm_result.search_keywords}"
         )
@@ -134,9 +130,7 @@ def search_movie(
             if enable_verification and not verify_movie_match(
                 full_query, card["title"], card.get("description")
             ):
-                print(
-                    f"[DEBUG] Гибридный поиск: верификация отклонила {card['title']}"
-                )
+                print(f"[DEBUG] Гибридный поиск: верификация отклонила {card['title']}")
                 continue
 
             url = card.get("url", "")
@@ -145,9 +139,7 @@ def search_movie(
             if url:
                 seen_urls.add(url)
 
-            print(
-                f"[DEBUG] Гибридный поиск НАШЁЛ: {card['title']} ({card['year']})"
-            )
+            print(f"[DEBUG] Гибридный поиск НАШЁЛ: {card['title']} ({card['year']})")
             confirmed_movies.append(
                 {
                     "title": card["title"],

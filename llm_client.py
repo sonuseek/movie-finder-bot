@@ -42,7 +42,7 @@ class LLMServiceError(Exception):
 
 def _get_client() -> tuple[OpenAI, str]:
     api_key = os.getenv("LLM_API_KEY")
-    base_url = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1")
+    base_url = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1/")
     model = os.getenv("LLM_MODEL", "qwen/qwen3.8-27b")
 
     if not api_key:
@@ -67,7 +67,6 @@ def ask_llm(
         )
     if clarification:
         user_message += f"\nУточнение от пользователя: {clarification}"
-
 
     try:
         response = client.chat.completions.create(

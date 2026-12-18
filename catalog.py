@@ -49,7 +49,6 @@ def lookup_movie(title: str, year: int | None) -> dict | None:
     return None
 
 
-
 def lookup_catalog_movie(title: str, year: int | None) -> dict | None:
     film = lookup_movie(title, year)
     if film is None:

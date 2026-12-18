@@ -108,7 +108,7 @@ def test_search_movie_found_after_clarification(mock_ask_llm, mock_verify) -> No
     assert result["status"] == "found"
     assert result["movie"]["title"] == "Грань будущего"
     mock_ask_llm.assert_called_once_with(
-        "Мужчина снова и снова проживает один день", "Солдатом"
+        "Мужчина снова и снова проживает один день", "Солдатом", None
     )
     mock_verify.assert_called_once()
 
