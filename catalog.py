@@ -6,7 +6,7 @@ import httpx
 
 API_BASE_URL = "https://kinopoiskapiunofficial.tech"
 SEARCH_ENDPOINT = f"{API_BASE_URL}/api/v2.1/films/search-by-keyword"
-KP_FILM_BASE = "https://kinopoisk.ru"
+KP_FILM_BASE = "https://www.kinopoisk.ru"
 
 
 def _normalize(text: str) -> str:
@@ -80,6 +80,6 @@ def lookup_catalog_movie(title: str, year: int | None) -> dict | None:
     return {
         "title": film.get("nameRu") or film.get("nameEn") or title,
         "year": int(catalog_year) if catalog_year.isdecimal() else year,
-        "url": f"{KP_FILM_BASE}/{film_id}/" if film_id.isdecimal() else "",
+        "url": f"{KP_FILM_BASE}/film/{film_id}/" if film_id.isdecimal() else "",
         "description": film.get("description"),
     }
