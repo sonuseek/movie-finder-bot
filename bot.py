@@ -59,6 +59,8 @@ async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         title = movie["title"]
         if movie.get("year"):
             title = f"{title} ({movie['year']})"
+        if movie.get("url"):
+            title = f"{title}\n{movie['url']}"
         titles.append(title)
 
     answer = "\n".join(titles) or "Фильм не найден. Попробуй добавить деталей."
