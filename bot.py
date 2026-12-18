@@ -106,6 +106,7 @@ async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     saved_description = memory.get("description")
     saved_question = memory.get("question")
+    saved_candidates = memory.get("candidates")
 
     description = saved_description or text
 
@@ -120,6 +121,7 @@ async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         description,
         clarification,
         lookup_fn=lookup_catalog_movie,
+        previous_candidates=saved_candidates,
     )
 
     status = result["status"]
@@ -127,6 +129,7 @@ async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if status == "clarify":
         memory["description"] = description
         memory["question"] = result["question"]
+        memory["candidates"] = result.get("candidates")
 
         await message.reply_text(
             f"<b>Нужно небольшое уточнение:</b>\n\n{html.escape(result['question'])}",
@@ -136,6 +139,7 @@ async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     memory.pop("description", None)
     memory.pop("question", None)
+    memory.pop("candidates", None)
 
     if status == "error":
         await message.reply_text(

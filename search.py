@@ -9,9 +9,10 @@ def search_movie(
     clarification: str | None = None,
     lookup_fn: Callable[[str, int | None], dict | None] = lookup_catalog_movie,
     enable_verification: bool = True,
+    previous_candidates: list[str] | None = None,
 ) -> dict:
     try:
-        llm_result = ask_llm(description, clarification)
+        llm_result = ask_llm(description, clarification, previous_candidates)
     except LLMServiceError as exc:
         print(f"[DEBUG] Ошибка LLM: {exc}")
         return {"status": "error", "message": str(exc)}
@@ -41,8 +42,18 @@ def search_movie(
         and clarification is None
         and llm_result.clarifying_question
     ):
-        print("[DEBUG] Возвращаем уточняющий вопрос пользователю")
-        return {"status": "clarify", "question": llm_result.clarifying_question}
+        candidates_list = [
+            f"{c.title} ({c.year})" if c.year else c.title
+            for c in llm_result.candidates
+        ]
+        print(
+            f"[DEBUG] Возвращаем уточняющий вопрос пользователю. Кандидаты: {candidates_list}"
+        )
+        return {
+            "status": "clarify",
+            "question": llm_result.clarifying_question,
+            "candidates": candidates_list,
+        }
 
     confirmed_movies: list[dict] = []
     seen_urls: set[str] = set()
@@ -98,7 +109,11 @@ def search_movie(
             }
         )
 
-    if not confirmed_movies and llm_result.search_keywords:
+    if (
+        clarification is None
+        and not confirmed_movies
+        and llm_result.search_keywords
+    ):
         print(
             f"[DEBUG] Запускаем гибридный поиск по ключевым словам: {llm_result.search_keywords}"
         )
@@ -116,13 +131,23 @@ def search_movie(
                 print(f"[DEBUG] Гибридный поиск не нашёл по ключу: {keyword}")
                 continue
 
+            if enable_verification and not verify_movie_match(
+                full_query, card["title"], card.get("description")
+            ):
+                print(
+                    f"[DEBUG] Гибридный поиск: верификация отклонила {card['title']}"
+                )
+                continue
+
             url = card.get("url", "")
             if url and url in seen_urls:
                 continue
             if url:
                 seen_urls.add(url)
 
-            print(f"[DEBUG] Гибридный поиск НАШЁЛ: {card['title']} ({card['year']})")
+            print(
+                f"[DEBUG] Гибридный поиск НАШЁЛ: {card['title']} ({card['year']})"
+            )
             confirmed_movies.append(
                 {
                     "title": card["title"],
