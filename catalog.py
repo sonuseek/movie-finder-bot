@@ -17,8 +17,10 @@ def search_by_title(title: str) -> list:
     response.raise_for_status()
     return response.json()["films"]
 
+
 def _normalize(text: str) -> str:
     return text.strip().casefold().replace("ё", "е")
+
 
 def lookup_movie(title: str, year: int | None) -> dict | None:
     films = search_by_title(title)
