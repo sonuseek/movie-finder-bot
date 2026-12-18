@@ -85,8 +85,7 @@ async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     if message is not None:
         await message.reply_text(
-            "<b>Поиск отменён</b>\n\n"
-            "Опиши новый фильм!",
+            "<b>Поиск отменён</b>\n\nОпиши новый фильм!",
             parse_mode=ParseMode.HTML,
         )
 
@@ -149,8 +148,7 @@ async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     if not movies:
         await message.reply_text(
-            "😔 <b>Фильм не найден</b>\n\n"
-            "Попробуй добавить больше деталей сюжета.",
+            "😔 <b>Фильм не найден</b>\n\nПопробуй добавить больше деталей сюжета.",
             parse_mode=ParseMode.HTML,
         )
         return
