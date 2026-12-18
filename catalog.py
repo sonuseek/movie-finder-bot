@@ -17,13 +17,15 @@ def search_by_title(title: str) -> list:
     response.raise_for_status()
     return response.json()["films"]
 
+def _normalize(text: str) -> str:
+    return text.strip().casefold().replace("ё", "е")
 
 def lookup_movie(title: str, year: int | None) -> dict | None:
     films = search_by_title(title)
     if not films:
         return None
 
-    query = title.strip().casefold()
+    query = _normalize(title)
 
     if year is not None:
         for film in films:
@@ -31,17 +33,27 @@ def lookup_movie(title: str, year: int | None) -> dict | None:
             if film_year_str.isdigit() and abs(int(film_year_str) - year) <= 1:
                 names = (film.get("nameRu"), film.get("nameEn"))
                 if any(
-                    isinstance(name, str) and name.strip().casefold() == query
+                    isinstance(name, str) and _normalize(name) == query
                     for name in names
                 ):
                     return film
 
     for film in films:
         names = (film.get("nameRu"), film.get("nameEn"))
-        if any(
-            isinstance(name, str) and name.strip().casefold() == query for name in names
-        ):
+        if any(isinstance(name, str) and _normalize(name) == query for name in names):
             return film
+
+    if year is not None:
+        for film in films:
+            film_year_str = str(film.get("year", ""))
+            if film_year_str.isdigit() and abs(int(film_year_str) - year) <= 1:
+                names = (film.get("nameRu"), film.get("nameEn"))
+                if any(
+                    isinstance(name, str)
+                    and (query in _normalize(name) or _normalize(name) in query)
+                    for name in names
+                ):
+                    return film
 
     if year is None:
         return films[0]
