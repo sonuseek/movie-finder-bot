@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Найди фильм</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://telegram.org"></script>
+</head>
+<body>
+  <main class="container">
+    <h1>Найди фильм</h1>
+
+    <section class="card">
+      <label for="query-input" id="input-label">Какую сцену ты помнишь?</label>
+      <textarea id="query-input" rows="4" placeholder="Например: раб становится ковбоем"></textarea>
+
+      <div class="actions">
+        <button type="button" id="example-btn" class="link-btn">Подставить пример</button>
+        <button type="button" id="reset-btn" class="link-btn" style="display: none;">Начать заново</button>
+      </div>
+
+      <button type="button" id="search-btn" class="primary-btn">Найти фильм</button>
+    </section>
+
+    <section id="result-box" class="card" style="display: none;"></section>
+  </main>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const queryInput = document.getElementById("query-input");
+    const inputLabel = document.getElementById("input-label");
+    const searchBtn = document.getElementById("search-btn");
+    const exampleBtn = document.getElementById("example-btn");
+    const resetBtn = document.getElementById("reset-btn");
+    const resultBox = document.getElementById("result-box");
+
+    let sessionId = null;
+    let isClarification = false;
+
+    exampleBtn.addEventListener("click", () => {
+      resetSearch();
+      queryInput.value = "Мужчина снова и снова проживает один день";
+    });
+
+    resetBtn.addEventListener("click", resetSearch);
+
+    function resetSearch() {
+      sessionId = null;
+      isClarification = false;
+      inputLabel.textContent = "Какую сцену ты помнишь?";
+      queryInput.placeholder = "Опиши сюжет, сцену или персонажей...";
+      queryInput.value = "";
+      searchBtn.textContent = "Найти фильм";
+      resetBtn.style.display = "none";
+      resultBox.style.display = "none";
+      resultBox.innerHTML = "";
+    }
+
+    function renderMovie(movie) {
+      const year = movie.year ? ` (${movie.year})` : "";
+      const reason = movie.reason ? `<p><strong>Почему подходит:</strong> ${movie.reason}</p>` : "";
+      const desc = movie.description ? `<p><strong>Аннотация:</strong> ${movie.description}</p>` : "";
+      const link = movie.url ? `<p><a href="${movie.url}" target="_blank">Открыть на Кинопоиске</a></p>` : "";
+      return `<div class="movie-item"><h3>🎬 ${movie.title}${year}</h3>${reason}${desc}${link}</div>`;
+    }
+
+    searchBtn.addEventListener("click", async () => {
+      const text = queryInput.value.trim();
+      if (!text) return;
+
+      searchBtn.disabled = true;
+      searchBtn.textContent = "Ищу...";
+      resultBox.style.display = "block";
+      resultBox.innerHTML = "<p>Анализирую описание и проверяю каталог...</p>";
+
+      try {
+        const resp = await fetch("/api/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            query: text,
+            session_id: sessionId,
+            is_clarification: isClarification,
+          }),
+        });
+        const data = await resp.json();
+        sessionId = data.session_id || sessionId;
+
+        if (data.status === "clarify") {
+          isClarification = true;
+          inputLabel.textContent = "Ответь на уточняющий вопрос:";
+          queryInput.value = "";
+          queryInput.placeholder = "Введи ответ на вопрос...";
+          searchBtn.textContent = "Отправить ответ";
+          resetBtn.style.display = "inline-block";
+          resultBox.innerHTML = `<p><strong>Нужно уточнение:</strong> ${data.question}</p>`;
+        } else if (data.status === "found") {
+          isClarification = false;
+          resetBtn.style.display = "inline-block";
+          searchBtn.textContent = "Найти новый фильм";
+          resultBox.innerHTML = renderMovie(data.movie);
+        } else if (data.status === "multiple") {
+          isClarification = false;
+          resetBtn.style.display = "inline-block";
+          searchBtn.textContent = "Найти новый фильм";
+          resultBox.innerHTML = data.movies.map(renderMovie).join("<hr>");
+        } else if (data.status === "not_found") {
+          isClarification = false;
+          resetBtn.style.display = "inline-block";
+          searchBtn.textContent = "Попробовать снова";
+          resultBox.innerHTML = "<p>😔 Фильм не найден. Попробуй добавить больше деталей.</p>";
+        } else {
+          resultBox.innerHTML = `<p>⚠️ ${data.message || "Ошибка поиска. Попробуй позже."}</p>`;
+        }
+      } catch (err) {
+        resultBox.innerHTML = "<p>⚠️ Не удалось связаться с сервером.</p>";
+      } finally {
+        searchBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
