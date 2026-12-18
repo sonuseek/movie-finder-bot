@@ -1,3 +1,4 @@
+import asyncio
 import os
 
 from dotenv import load_dotenv
@@ -10,6 +11,9 @@ from telegram.ext import (
     filters,
 )
 
+from catalog import lookup_catalog_movie
+from search import search_movie
+
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     message = update.effective_message
@@ -19,15 +23,46 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     message = update.effective_message
-    if message is not None and message.text is not None:
-        if context.user_data is None:
-            return
-        if "description" not in context.user_data:
-            context.user_data["description"] = message.text
-            await message.reply_text("Герой был телеведущим или солдатом?")
-            return
-        await message.reply_text("Тестовый результат: Грань будущего (2014)")
-        del context.user_data["description"]
+    memory = context.user_data
+    if message is None or message.text is None or memory is None:
+        return
+
+    text = message.text.strip()
+    if not text:
+        return
+
+    saved_description = memory.get("description")
+    description = saved_description or text
+    clarification = text if saved_description else None
+    result = await asyncio.to_thread(
+        search_movie,
+        description,
+        clarification,
+        lookup_fn=lookup_catalog_movie,
+    )
+
+    status = result["status"]
+    if status == "clarify":
+        memory["description"] = description
+        await message.reply_text(result["question"])
+        return
+
+    if status == "error":
+        await message.reply_text("Не удалось выполнить поиск. Попробуй ещё раз.")
+        return
+
+    memory.pop("description", None)
+
+    movies = [result["movie"]] if status == "found" else result.get("movies", [])
+    titles = []
+    for movie in movies:
+        title = movie["title"]
+        if movie.get("year"):
+            title = f"{title} ({movie['year']})"
+        titles.append(title)
+
+    answer = "\n".join(titles) or "Фильм не найден. Попробуй добавить деталей."
+    await message.reply_text(answer)
 
 
 def main():
