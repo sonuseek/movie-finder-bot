@@ -10,13 +10,13 @@ def _fake_catalog(title: str, year: int | None) -> dict | None:
         ("грань будущего", 2014): {
             "title": "Грань будущего",
             "year": 2014,
-            "url": "https://kinopoisk.ru",
+            "url": "https://www.kinopoisk.ru/film/505851",
             "description": "Солдат сражается с пришельцами и попадает во временную петлю.",
         },
         ("день сурка", 1993): {
             "title": "День сурка",
             "year": 1993,
-            "url": "https://kinopoisk.ru",
+            "url": "https://www.kinopoisk.ru/film/527",
             "description": "Телеведущий застрял в одном дне в маленьком городке.",
         },
     }
@@ -108,7 +108,7 @@ def test_search_movie_found_after_clarification(mock_ask_llm, mock_verify) -> No
     assert result["status"] == "found"
     assert result["movie"]["title"] == "Грань будущего"
     mock_ask_llm.assert_called_once_with(
-        "Мужчина снова и снова проживает один день", "Солдатом"
+        "Мужчина снова и снова проживает один день", "Солдатом", None
     )
     mock_verify.assert_called_once()
 
